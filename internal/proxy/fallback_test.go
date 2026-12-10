@@ -82,6 +82,8 @@ func TestFallbackDoesNotHandleMatchedFailuresOrInvalidRequests(t *testing.T) {
 	}{
 		{"GET", "http://example.eth/", 404},
 		{"GET", "http://example.sns/", 404},
+		{"GET", "http://example.bnb/", 404},
+		{"GET", "http://example.bnb:8080/", 400},
 		{"GET", "http://example.ton/", 503},
 		{"GET", "http://bad..eth/", 400},
 		{"GET", "http://example.eth:8080/", 400},

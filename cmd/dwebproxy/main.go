@@ -68,7 +68,7 @@ func run() error {
 	if err != nil {
 		return err
 	}
-	dial, err := netutil.NewDialer(programProxy)
+	dial, err := netutil.NewDialer(programProxy, c.Listen)
 	if err != nil {
 		return err
 	}
@@ -81,13 +81,21 @@ func run() error {
 		return err
 	}
 	defer ens.Close()
+	bnb, err := resolve.NewBNB(c.BNBRPC, rpcClient, ccipClient, c.RecordPriority.BNB)
+	if err != nil {
+		return err
+	}
+	defer bnb.Close()
 	sns, err := resolve.NewSNS(c.SolanaRPC, rpcClient, c.RecordPriority.SNS)
 	if err != nil {
 		return err
 	}
-	resolver := resolve.NewCached(resolve.BySuffix{ENS: ens, SNS: sns}, c.CacheSize, time.Duration(c.CacheTTL), time.Duration(c.NegativeCacheTTL), timeout, c.MaxConcurrent)
+	resolver, err := resolve.NewCached(resolve.BySuffix{ENS: ens, SNS: sns, BNB: bnb}, c.CacheSize, time.Duration(c.CacheTTL), time.Duration(c.NegativeCacheTTL), timeout, c.MaxConcurrent)
+	if err != nil {
+		return err
+	}
 	defer resolver.Close()
-	h, err := proxy.New(c, resolver, logger)
+	h, err := proxy.New(c, resolver, logger, dial)
 	if err != nil {
 		return err
 	}

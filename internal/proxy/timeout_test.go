@@ -27,7 +27,7 @@ func TestUpstreamFailuresUseSharedStatusAcrossRoutes(t *testing.T) {
 			c.IPFSGateways = []string{strings.Replace(up.URL, "127.0.0.1", "localhost", 1)}
 			c.TONProxy, c.FallbackProxy = up.URL, up.URL
 			h, _ := newHandler(t, c)
-			for _, host := range []string{"example.eth", "example.sns", "example.ton", "example.com"} {
+			for _, host := range []string{"example.eth", "example.sns", "example.bnb", "example.ton", "example.com"} {
 				w := httptest.NewRecorder()
 				h.ServeHTTP(w, httptest.NewRequest(http.MethodGet, "http://"+host+"/", nil))
 				if w.Code != want || w.Header().Get("Cache-Control") != "no-store" {

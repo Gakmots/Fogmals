@@ -14,8 +14,8 @@ import (
 )
 
 type ENS struct {
-	client *ethclient.Client
-	ccip   *http.Client
+	client    *ethclient.Client
+	universal *lazyValue[ens.UniversalResolver]
 }
 
 func NewENS(endpoint string, client, ccip *http.Client, order []records.Type) (*ENS, error) {
@@ -30,7 +30,10 @@ func NewENS(endpoint string, client, ccip *http.Client, order []records.Type) (*
 	if err != nil {
 		return nil, err
 	}
-	return &ENS{ethclient.NewClient(rpcClient), ccip}, nil
+	chain := ethclient.NewClient(rpcClient)
+	return &ENS{client: chain, universal: newLazyValue(func(ctx context.Context) (*ens.UniversalResolver, error) {
+		return ens.NewUniversalResolver(ctx, chain, ens.WithHTTPClient(ccip), ens.WithMaxHops(4))
+	})}, nil
 }
 
 func (r *ENS) Close() {
@@ -43,7 +46,7 @@ func (r *ENS) Resolve(ctx context.Context, name string) (content.Target, error) 
 	if r == nil {
 		return content.Target{}, ErrUnavailable
 	}
-	u, err := ens.NewUniversalResolver(ctx, r.client, ens.WithHTTPClient(r.ccip), ens.WithMaxHops(4))
+	u, err := r.universal.get(ctx)
 	if err != nil {
 		return content.Target{}, fmt.Errorf("ENS Universal Resolver: %w", err)
 	}

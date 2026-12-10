@@ -20,34 +20,39 @@ const (
 type Priority struct {
 	ENS []Type `json:"ens"`
 	SNS []Type `json:"sns"`
+	BNB []Type `json:"bnb"`
 }
 
 func Default() Priority {
-	return Priority{ENS: []Type{ContentHash}, SNS: []Type{IPFS, IPNS, Arweave}}
+	return Priority{ENS: []Type{ContentHash}, SNS: []Type{IPFS, IPNS, Arweave}, BNB: []Type{ContentHash}}
 }
 
 // Definition separates a user-facing type from its chain field name and
-// content protocol. ENS contenthash selects its protocol from the record value.
+// content protocol. EVM contenthash selects its protocol from the record value.
 type Definition struct {
 	Name string
 	Kind content.Kind
 }
 
-var ensCatalog = map[Type]Definition{ContentHash: {Name: "contenthash"}}
+var contenthashCatalog = map[Type]Definition{ContentHash: {Name: "contenthash"}}
 var snsCatalog = map[Type]Definition{
 	IPFS:    {Name: "IPFS", Kind: content.IPFS},
 	IPNS:    {Name: "IPNS", Kind: content.IPNS},
 	Arweave: {Name: "ARWV", Kind: content.Arweave},
 }
 
-func ForENS(order []Type) ([]Definition, error) { return ordered("ens", order, ensCatalog) }
+func ForENS(order []Type) ([]Definition, error) { return ordered("ens", order, contenthashCatalog) }
 func ForSNS(order []Type) ([]Definition, error) { return ordered("sns", order, snsCatalog) }
+func ForBNB(order []Type) ([]Definition, error) { return ordered("bnb", order, contenthashCatalog) }
 
 func (p Priority) Validate() error {
 	if _, err := ForENS(p.ENS); err != nil {
 		return err
 	}
-	_, err := ForSNS(p.SNS)
+	if _, err := ForSNS(p.SNS); err != nil {
+		return err
+	}
+	_, err := ForBNB(p.BNB)
 	return err
 }
 

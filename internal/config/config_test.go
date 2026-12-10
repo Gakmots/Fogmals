@@ -13,7 +13,7 @@ func TestLoadDefaultsAndJSON(t *testing.T) {
 	if err != nil || c.TONProxy != "" || c.FallbackProxy != "" || c.IPFSGateways[0] != "http://localhost:8080" || c.ArweaveGateways[0] != "http://localhost:1984" || c.SwarmGateways[0] != "http://localhost:1633" {
 		t.Fatalf("defaults: %+v %v", c, err)
 	}
-	if c.EthereumRPC != "https://ethereum-rpc.publicnode.com" || c.SolanaRPC != "https://api.mainnet.solana.com" || c.ResponseHeaderTimeout != Duration(120*time.Second) || !c.HTTPS.Enabled {
+	if c.BNBRPC != "https://bsc-dataseed.bnbchain.org" || c.EthereumRPC != "https://ethereum-rpc.publicnode.com" || c.SolanaRPC != "https://api.mainnet.solana.com" || c.ResponseHeaderTimeout != Duration(120*time.Second) || !c.HTTPS.Enabled {
 		t.Fatalf("RPC, timeout or HTTPS defaults: %+v", c)
 	}
 	for _, tc := range []struct {
@@ -139,6 +139,47 @@ func TestSelfReferenceUsesNumericPorts(t *testing.T) {
 	for _, raw := range []string{"http://localhost:", "https://[::1]:", "http://host:0", "http://host:65536"} {
 		if _, err := Endpoint(raw); err == nil {
 			t.Errorf("accepted endpoint %s", raw)
+		}
+	}
+}
+
+func TestLocalhostAliasesCannotPointUpstreamsAtListener(t *testing.T) {
+	for _, host := range []string{"alias.localhost", "a.B.LOCALHOST.", "[::ffff:127.0.0.1]"} {
+		for _, field := range []string{"program", "fallback", "ton", "ethereum", "solana", "bnb", "ipfs", "arweave", "swarm"} {
+			t.Run(field+"/"+host, func(t *testing.T) {
+				c := Default()
+				u := "http://" + host + ":018080"
+				switch field {
+				case "program":
+					c.ProgramProxy = ProgramProxy{Enabled: true, URL: u}
+				case "fallback":
+					c.FallbackProxy = u
+				case "ton":
+					c.TONProxy = u
+				case "ethereum":
+					c.EthereumRPC = u
+				case "solana":
+					c.SolanaRPC = u
+				case "bnb":
+					c.BNBRPC = u
+				case "ipfs":
+					c.IPFSGateways = []string{u}
+				case "arweave":
+					c.ArweaveGateways = []string{u}
+				case "swarm":
+					c.SwarmGateways = []string{u}
+				}
+				if err := c.Validate(); err == nil {
+					t.Fatal("accepted a loopback alias pointing at the listener")
+				}
+			})
+		}
+	}
+	for _, u := range []string{"http://alias.localhost:8080", "http://localhost.example:18080", "http://notlocalhost:18080"} {
+		c := Default()
+		c.FallbackProxy = u
+		if err := c.Validate(); err != nil {
+			t.Errorf("rejected independent upstream %s: %v", u, err)
 		}
 	}
 }

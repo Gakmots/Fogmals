@@ -31,7 +31,10 @@ func TestCacheDeduplicatesAndSeparatesCancellation(t *testing.T) {
 			return content.Target{}, ctx.Err()
 		}
 	})
-	c := NewCached(r, 10, time.Minute, time.Second, time.Second, 64)
+	c, err := NewCached(r, 10, time.Minute, time.Second, time.Second, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(c.Close)
 	ctx, cancel := context.WithCancel(context.Background())
 	first := make(chan error, 1)
@@ -66,7 +69,10 @@ func TestOnlyMissingRecordsAreNegativeCached(t *testing.T) {
 	}{{ErrNotFound, 1}, {errors.New("RPC failed"), 2}, {ErrStale, 2}} {
 		calls := 0
 		r := resolverFunc(func(context.Context, string) (content.Target, error) { calls++; return content.Target{}, tc.err })
-		c := NewCached(r, 2, time.Second, time.Second, time.Second, 64)
+		c, err := NewCached(r, 2, time.Second, time.Second, time.Second, 64)
+		if err != nil {
+			t.Fatal(err)
+		}
 		t.Cleanup(c.Close)
 		for range 2 {
 			_, _ = c.Resolve(context.Background(), "example.sns")
@@ -78,7 +84,7 @@ func TestOnlyMissingRecordsAreNegativeCached(t *testing.T) {
 }
 
 func TestNormalizeScope(t *testing.T) {
-	for _, s := range []string{"alice.sol", "alice.sns.evil", "a.b.c.sns", "a..sns", "a_.ton", "xn--invalid-.sns"} {
+	for _, s := range []string{"alice.sol", "alice.sns.evil", "a.b.c.sns", "a..sns", "a_.ton", "xn--invalid-.sns", "İ.eth", "İ.ETH.", "İ.sns", "İ.ton", "alice.eth..", "alice.sns..", "alice.ton..", "İ.bnb", "alice.bnb.."} {
 		if _, err := Normalize(s); err == nil {
 			t.Errorf("accepted %s", s)
 		}
@@ -96,7 +102,10 @@ func TestCacheExpiresAndEvicts(t *testing.T) {
 		calls.Add(1)
 		return content.Target{Kind: content.IPFS, ID: "root"}, nil
 	})
-	c := NewCached(r, 1, 20*time.Millisecond, time.Second, time.Second, 64)
+	c, err := NewCached(r, 1, 20*time.Millisecond, time.Second, time.Second, 64)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(c.Close)
 	for _, n := range []string{"alice.eth", "alice.eth", "bob.eth", "alice.eth"} {
 		if _, err := c.Resolve(context.Background(), n); err != nil {
@@ -120,6 +129,10 @@ func TestSharedHostnameRulesKeepChainPolicies(t *testing.T) {
 		{"SUB.Example.SNS.", "sub.example.sns"},
 		{"a.b.c.ton", "a.b.c.ton"},
 		{"é.eth", "é.eth"},
+		{"Sub.Example.BNB.", "sub.example.bnb"},
+		{"é.bnb", "é.bnb"},
+		{"ẞ.ETH.", "ß.eth"},
+		{"K.eth", "k.eth"},
 	} {
 		got, err := Normalize(tc.input)
 		if err != nil || got != tc.want {

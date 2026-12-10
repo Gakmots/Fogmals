@@ -24,7 +24,10 @@ func TestSharedWorkKeepsAdmissionAfterWaitersCancel(t *testing.T) {
 			return content.Target{}, ctx.Err()
 		}
 	})
-	c := NewCached(r, 10, time.Minute, time.Second, time.Second, 2)
+	c, err := NewCached(r, 10, time.Minute, time.Second, time.Second, 2)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(c.Close)
 	for _, name := range []string{"one.eth", "two.eth"} {
 		ctx, cancel := context.WithCancel(context.Background())
@@ -55,12 +58,15 @@ func TestSharedWorkKeepsAdmissionAfterWaitersCancel(t *testing.T) {
 
 func TestCacheCloseCancelsDetachedWork(t *testing.T) {
 	entered, stopped := make(chan struct{}), make(chan struct{})
-	c := NewCached(resolverFunc(func(ctx context.Context, _ string) (content.Target, error) {
+	c, err := NewCached(resolverFunc(func(ctx context.Context, _ string) (content.Target, error) {
 		close(entered)
 		<-ctx.Done()
 		close(stopped)
 		return content.Target{}, ctx.Err()
 	}), 2, time.Minute, time.Second, time.Minute, 1)
+	if err != nil {
+		t.Fatal(err)
+	}
 	t.Cleanup(c.Close)
 	ctx, cancel := context.WithCancel(context.Background())
 	done := make(chan error, 1)

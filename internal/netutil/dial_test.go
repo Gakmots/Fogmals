@@ -32,7 +32,7 @@ func TestProgramProxyHTTPAndSOCKSRemoteTargets(t *testing.T) {
 				return (&net.Dialer{}).DialContext(ctx, network, u.Host)
 			})
 			endpoint, _ := url.Parse(p.URL)
-			dial, err := NewDialer(endpoint)
+			dial, err := NewDialer(endpoint, "")
 			if err != nil {
 				t.Fatal(err)
 			}
@@ -75,7 +75,7 @@ func TestProgramProxyDisabledIgnoresEnvironment(t *testing.T) {
 	t.Setenv("ALL_PROXY", "socks5://127.0.0.1:1")
 	origin := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { io.WriteString(w, "direct") }))
 	defer origin.Close()
-	dial, _ := NewDialer(nil)
+	dial, _ := NewDialer(nil, "")
 	client := Client(time.Second, dial)
 	defer client.CloseIdleConnections()
 	resp, err := client.Get(origin.URL)
@@ -96,7 +96,7 @@ func TestProgramProxyFailureNeverDialsOrigin(t *testing.T) {
 	closed.Close()
 	for _, scheme := range []string{"http", "https", "socks5"} {
 		u, _ := url.Parse(strings.Replace(closed.URL, "http:", scheme+":", 1))
-		dial, _ := NewDialer(u)
+		dial, _ := NewDialer(u, "")
 		client := Client(time.Second, dial)
 		if resp, err := client.Get(strings.Replace(origin.URL, "127.0.0.1", "origin.invalid", 1)); err == nil {
 			resp.Body.Close()
@@ -115,7 +115,7 @@ func TestProgramProxyNegotiationRespectsCancellation(t *testing.T) {
 			stalled := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) { <-r.Context().Done() }))
 			defer stalled.Close()
 			u, _ := url.Parse(strings.Replace(stalled.URL, "http:", scheme+":", 1))
-			dial, _ := NewDialer(u)
+			dial, _ := NewDialer(u, "")
 			ctx, cancel := context.WithTimeout(context.Background(), 100*time.Millisecond)
 			defer cancel()
 			conn, err := dial(ctx, "tcp", "rpc.invalid:443")
@@ -143,7 +143,7 @@ func TestProgramProxyNegotiationRespectsCancellation(t *testing.T) {
 func TestProgramProxyDoesNotTrustUnknownHTTPSCertificate(t *testing.T) {
 	p := testutil.NewProxy(t, "https", directDialer())
 	u, _ := url.Parse(p.URL)
-	dial, _ := NewDialer(u)
+	dial, _ := NewDialer(u, "")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	if conn, err := dial(ctx, "tcp", "rpc.invalid:443"); err == nil {
@@ -174,7 +174,7 @@ func TestSOCKSProgramProxyPreservesHalfClose(t *testing.T) {
 		return (&net.Dialer{}).DialContext(ctx, network, l.Addr().String())
 	})
 	u, _ := url.Parse(p.URL)
-	dial, _ := NewDialer(u)
+	dial, _ := NewDialer(u, "")
 	ctx, cancel := context.WithTimeout(context.Background(), time.Second)
 	defer cancel()
 	conn, err := dial(ctx, "tcp", "target.invalid:443")

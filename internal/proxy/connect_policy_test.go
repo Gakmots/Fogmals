@@ -27,7 +27,7 @@ func TestWeb3HTTPSDisabledDoesNotFallThrough(t *testing.T) {
 		target string
 		status int
 	}{
-		{"example.eth:443", 501}, {"example.sns:443", 501}, {"example.ton:443", 501},
+		{"example.bnb:443", 501}, {"example.BNB.:443", 501}, {"example.eth:443", 501}, {"example.sns:443", 501}, {"example.ton:443", 501},
 		{"example.ETH.:443", 501}, {"bad..eth:443", 400}, {"example.com:444", 403},
 	} {
 		conn, resp := rawConnect(t, entry.URL, tc.target)

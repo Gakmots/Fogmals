@@ -52,7 +52,7 @@ func TestCCIPProxyPinsValidatedPublicIP(t *testing.T) {
 				return (&net.Dialer{}).DialContext(ctx, network, address.Host)
 			})
 			endpoint, _ := url.Parse(p.URL)
-			dial, _ := NewDialer(endpoint)
+			dial, _ := NewDialer(endpoint, "")
 			client := CCIPClient(true, 2*time.Second, dial)
 			defer client.CloseIdleConnections()
 			client.Transport.(*ccipTransport).base.TLSClientConfig = &tls.Config{RootCAs: roots}

@@ -27,18 +27,16 @@ type Handler struct {
 	listen        string
 }
 
-func New(c config.Config, resolver resolve.Resolver, logger *slog.Logger) (*Handler, error) {
+// New uses the runtime's shared dial policy for all gateway and next-hop
+// transports. The caller owns that policy; the handler owns its transports.
+func New(c config.Config, resolver resolve.Resolver, logger *slog.Logger, dial netutil.DialContextFunc) (*Handler, error) {
 	if err := c.Validate(); err != nil {
 		return nil, err
 	}
-	u, err := c.ProgramProxy.Endpoint()
-	if err != nil {
-		return nil, err
+	if dial == nil {
+		return nil, fmt.Errorf("shared upstream dialer is required")
 	}
-	dial, err := netutil.NewDialer(u)
-	if err != nil {
-		return nil, err
-	}
+	var err error
 	h := &Handler{gateways: make(map[content.Kind]*gateway.Pool), resolver: resolver, limit: make(chan struct{}, c.MaxConcurrent), timeout: time.Duration(c.ResolveTimeout), streamIdle: time.Duration(c.StreamIdleTimeout), logger: logger, listen: c.Listen}
 	for kind, origins := range map[content.Kind][]string{
 		content.IPFS: c.IPFSGateways, content.Arweave: c.ArweaveGateways, content.Swarm: c.SwarmGateways,

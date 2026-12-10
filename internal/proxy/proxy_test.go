@@ -13,6 +13,7 @@ import (
 
 	"dwebproxy/internal/config"
 	"dwebproxy/internal/content"
+	"dwebproxy/internal/netutil"
 )
 
 type fakeResolver struct{ calls atomic.Int32 }
@@ -31,12 +32,25 @@ func httpConfig() config.Config {
 func newHandler(t *testing.T, c config.Config) (*Handler, *fakeResolver) {
 	t.Helper()
 	r := &fakeResolver{}
-	h, err := New(c, r, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h, err := New(c, r, slog.New(slog.NewTextHandler(io.Discard, nil)), configuredDialer(t, c))
 	if err != nil {
 		t.Fatal(err)
 	}
 	t.Cleanup(h.Close)
 	return h, r
+}
+
+func configuredDialer(t *testing.T, c config.Config) netutil.DialContextFunc {
+	t.Helper()
+	u, err := c.ProgramProxy.Endpoint()
+	if err != nil {
+		t.Fatal(err)
+	}
+	dial, err := netutil.NewDialer(u, c.Listen)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return dial
 }
 
 func TestRoutingBoundaries(t *testing.T) {

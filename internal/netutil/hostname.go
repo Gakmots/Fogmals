@@ -1,6 +1,40 @@
 package netutil
 
-import "strings"
+import (
+	"net/netip"
+	"strings"
+)
+
+// CanonicalHost folds ASCII case and removes a single DNS root dot. Repeated
+// trailing dots stay invalid rather than being peeled away by successive calls.
+// Unicode stays intact for chain-specific normalization; strings.ToLower can turn an
+// invalid ENS name (for example U+0130) into a different valid name.
+func CanonicalHost(name string) string {
+	if !strings.HasSuffix(name, "..") {
+		name = strings.TrimSuffix(name, ".")
+	}
+	return strings.Map(func(r rune) rune {
+		if r >= 'A' && r <= 'Z' {
+			return r + ('a' - 'A')
+		}
+		return r
+	}, name)
+}
+
+// IsLocalhost is shared by config self-reference checks and dial routing.
+func IsLocalhost(host string) bool {
+	host = CanonicalHost(host)
+	return host == "localhost" || strings.HasSuffix(host, ".localhost")
+}
+
+func IsLoopbackHost(host string) bool {
+	host = CanonicalHost(host)
+	if IsLocalhost(host) {
+		return true
+	}
+	ip, err := netip.ParseAddr(host)
+	return err == nil && ip.Unmap().IsLoopback()
+}
 
 // ValidASCIIHostname checks canonical lowercase DNS labels. Callers retain
 // their own suffix, normalization and chain-specific naming policies.

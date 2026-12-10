@@ -18,7 +18,7 @@ func proxiedRPC(t *testing.T, scheme, origin string) (netutil.DialContextFunc, *
 		return (&net.Dialer{}).DialContext(ctx, network, u.Host)
 	})
 	endpoint, _ := url.Parse(p.URL)
-	dial, err := netutil.NewDialer(endpoint)
+	dial, err := netutil.NewDialer(endpoint, "")
 	if err != nil {
 		t.Fatal(err)
 	}

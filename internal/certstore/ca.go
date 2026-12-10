@@ -10,6 +10,7 @@ import (
 	"crypto/x509"
 	"crypto/x509/pkix"
 	"encoding/pem"
+	"errors"
 	"fmt"
 	"math/big"
 	"os"
@@ -25,9 +26,14 @@ import (
 
 type Authority struct {
 	ca    tls.Certificate
+	roots *x509.CertPool
 	cache *lru.Cache[string, *tls.Certificate]
 	mu    sync.Mutex
 }
+
+var ErrCAUnsupported = errors.New("local CA cannot issue this domain; initialize and trust a new CA")
+
+var signingSuffixes = [...]string{".eth", ".sns", ".ton", ".bnb"}
 
 func serial() (*big.Int, error) { return rand.Int(rand.Reader, new(big.Int).Lsh(big.NewInt(1), 128)) }
 
@@ -61,7 +67,7 @@ func Init(certPath, keyPath string) error {
 		NotBefore: now.Add(-5 * time.Minute), NotAfter: now.AddDate(5, 0, 0),
 		IsCA: true, BasicConstraintsValid: true, MaxPathLenZero: true,
 		KeyUsage:                    x509.KeyUsageCertSign | x509.KeyUsageCRLSign,
-		PermittedDNSDomainsCritical: true, PermittedDNSDomains: []string{".eth", ".sns", ".ton"},
+		PermittedDNSDomainsCritical: true, PermittedDNSDomains: signingSuffixes[:],
 	}
 	der, err := x509.CreateCertificate(rand.Reader, template, template, &key.PublicKey, key)
 	if err != nil {
@@ -123,16 +129,26 @@ func Load(certPath, keyPath string, size int) (*Authority, error) {
 	if err != nil {
 		return nil, err
 	}
-	return &Authority{ca: ca, cache: cache}, nil
+	roots := x509.NewCertPool()
+	roots.AddCert(ca.Leaf)
+	return &Authority{ca: ca, roots: roots, cache: cache}, nil
 }
 
 func validName(name string) bool {
-	return netutil.ValidASCIIHostname(name) && (strings.HasSuffix(name, ".eth") || strings.HasSuffix(name, ".sns") || strings.HasSuffix(name, ".ton"))
+	if !netutil.ValidASCIIHostname(name) {
+		return false
+	}
+	for _, suffix := range signingSuffixes {
+		if strings.HasSuffix(name, suffix) {
+			return true
+		}
+	}
+	return false
 }
 
 func (a *Authority) Certificate(name string) (*tls.Certificate, error) {
 	if !validName(name) {
-		return nil, fmt.Errorf("CA only signs ASCII .eth, .sns and .ton names")
+		return nil, fmt.Errorf("CA only signs supported ASCII Web3 domain names")
 	}
 	a.mu.Lock()
 	defer a.mu.Unlock()
@@ -164,6 +180,11 @@ func (a *Authority) Certificate(name string) (*tls.Certificate, error) {
 	leaf, err := x509.ParseCertificate(der)
 	if err != nil {
 		return nil, err
+	}
+	// Old installation CAs may not permit .bnb. Use the standard verifier to
+	// enforce the loaded CA's actual constraints before publishing a leaf.
+	if _, err := leaf.Verify(x509.VerifyOptions{Roots: a.roots, DNSName: name, CurrentTime: now}); err != nil {
+		return nil, fmt.Errorf("%w: %v", ErrCAUnsupported, err)
 	}
 	cert := &tls.Certificate{Certificate: [][]byte{der}, PrivateKey: key, Leaf: leaf}
 	a.cache.Add(name, cert)

@@ -6,6 +6,7 @@ import (
 	"strconv"
 	"strings"
 
+	"dwebproxy/internal/netutil"
 	"dwebproxy/internal/resolve"
 )
 
@@ -47,9 +48,10 @@ func routeRequest(r *http.Request) (route, error) {
 }
 
 func classifyName(name string) (route, error) {
+	name = netutil.CanonicalHost(name)
 	kind := routeFallback
 	switch {
-	case strings.HasSuffix(name, ".eth"), strings.HasSuffix(name, ".sns"):
+	case strings.HasSuffix(name, ".eth"), strings.HasSuffix(name, ".sns"), strings.HasSuffix(name, ".bnb"):
 		kind = routeContent
 	case strings.HasSuffix(name, ".ton"):
 		kind = routeTON
@@ -78,7 +80,7 @@ func requestName(r *http.Request) (string, error) {
 			return "", fmt.Errorf("invalid target port")
 		}
 	}
-	host := strings.TrimSuffix(strings.ToLower(r.URL.Hostname()), ".")
+	host := netutil.CanonicalHost(r.URL.Hostname())
 	if host == "" || len(host) > 253 {
 		return "", fmt.Errorf("invalid target hostname")
 	}

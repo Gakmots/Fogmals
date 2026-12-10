@@ -11,6 +11,9 @@ import (
 	"time"
 )
 
+// Shared by HTTP transports and manually established CONNECT tunnels.
+const maxResponseHeaderBytes = 1 << 20
+
 func Transport(headerTimeout time.Duration, dial DialContextFunc) *http.Transport {
 	if dial == nil {
 		dial = directDialer()
@@ -21,7 +24,7 @@ func Transport(headerTimeout time.Duration, dial DialContextFunc) *http.Transpor
 		ForceAttemptHTTP2: true, MaxIdleConns: 128, MaxIdleConnsPerHost: 16, MaxConnsPerHost: 64,
 		IdleConnTimeout: 90 * time.Second, TLSHandshakeTimeout: 10 * time.Second,
 		ResponseHeaderTimeout: headerTimeout, ExpectContinueTimeout: time.Second,
-		MaxResponseHeaderBytes: 1 << 20, DisableCompression: true,
+		MaxResponseHeaderBytes: maxResponseHeaderBytes, DisableCompression: true,
 	}
 }
 

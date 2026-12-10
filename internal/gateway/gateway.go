@@ -151,8 +151,6 @@ func (p *Pool) Serve(w http.ResponseWriter, r *http.Request, t content.Target) {
 	var chosen endpoint
 	proxy := &httputil.ReverseProxy{
 		Rewrite: func(pr *httputil.ProxyRequest) {
-			pr.Out.URL = targetURL(p.endpoints[0].base, t, pr.In.URL)
-			pr.Out.Host = pr.Out.URL.Host
 			for _, h := range []string{"Cookie", "Authorization", "Proxy-Authorization", "Referer", "Forwarded", "X-Forwarded-For", "X-Forwarded-Host", "X-Forwarded-Proto"} {
 				pr.Out.Header.Del(h)
 			}
@@ -161,6 +159,8 @@ func (p *Pool) Serve(w http.ResponseWriter, r *http.Request, t content.Target) {
 			for i, e := range p.endpoints {
 				chosen = e
 				req := out.Clone(out.Context())
+				// Build URL and Host once for the endpoint actually being tried.
+				// Keep the original raw path/query; Rewrite sanitizes headers only.
 				req.URL = targetURL(e.base, t, r.URL)
 				req.Host = req.URL.Host
 				resp, err := e.fetch(req, t)

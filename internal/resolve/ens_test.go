@@ -28,10 +28,7 @@ func TestENSUniversalResolverAndCCIPCallback(t *testing.T) {
 	c, _ := cid.Decode(testCID)
 	c = cid.NewCidV1(c.Type(), c.Hash())
 	hash := append(binary.AppendUvarint(nil, 0xe3), c.Bytes()...)
-	resolverABI, _ := resolverContract.ContractMetaData.GetAbi()
-	inner, _ := resolverABI.Methods["contenthash"].Outputs.Pack(hash)
-	urABI, _ := universalresolver.ContractMetaData.GetAbi()
-	output, _ := urABI.Methods["resolve"].Outputs.Pack(inner, common.HexToAddress("0x1234"))
+	output := ensContentResponse(t, hash)
 	for _, tc := range []struct {
 		offchain bool
 		proxy    string
@@ -43,8 +40,7 @@ func TestENSUniversalResolverAndCCIPCallback(t *testing.T) {
 			response := output
 			if tc.swarm {
 				raw, _ := hex.DecodeString("e40101fa011b20d1de9994b4d039f6548d191eb26786769f580809256b4685ef316805265ea162")
-				inner, _ := resolverABI.Methods["contenthash"].Outputs.Pack(raw)
-				response, _ = urABI.Methods["resolve"].Outputs.Pack(inner, common.HexToAddress("0x1234"))
+				response = ensContentResponse(t, raw)
 			}
 			var gatewayCalls, chainCalls atomic.Int32
 			gateway := httptest.NewTLSServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
@@ -53,13 +49,7 @@ func TestENSUniversalResolverAndCCIPCallback(t *testing.T) {
 				json.NewEncoder(w).Encode(map[string]string{"data": "0x1234"})
 			}))
 			defer gateway.Close()
-			lookupABI, err := abi.JSON(strings.NewReader(`[{"type":"error","name":"OffchainLookup","inputs":[{"type":"address","name":"sender"},{"type":"string[]","name":"urls"},{"type":"bytes","name":"callData"},{"type":"bytes4","name":"callbackFunction"},{"type":"bytes","name":"extraData"}]}]`))
-			if err != nil {
-				t.Fatal(err)
-			}
-			lookup := lookupABI.Errors["OffchainLookup"]
-			payload, _ := lookup.Inputs.Pack(common.HexToAddress(ens.UniversalResolverContractAddress), []string{gateway.URL + "/{data}"}, []byte{1}, [4]byte{1, 2, 3, 4}, []byte{})
-			revert := append(lookup.ID.Bytes()[:4], payload...)
+			revert := offchainLookupRevert(t, common.HexToAddress(ens.UniversalResolverContractAddress), gateway.URL+"/{data}")
 			server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 				var req struct {
 					ID     any               `json:"id"`
@@ -79,10 +69,10 @@ func TestENSUniversalResolverAndCCIPCallback(t *testing.T) {
 						t.Errorf("did not use Universal Resolver: %v", call)
 					}
 					if offchain && n == 1 {
-						json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": 3, "message": "execution reverted", "data": "0x" + hex.EncodeToString(revert)}})
+						json.NewEncoder(w).Encode(map[string]any{"jsonrpc": "2.0", "id": req.ID, "error": map[string]any{"code": 3, "message": "execution reverted", "data": revert}})
 						return
 					}
-					result = "0x" + hex.EncodeToString(response)
+					result = response
 				default:
 					t.Errorf("unexpected method %s", req.Method)
 				}
@@ -130,4 +120,45 @@ func TestENSUniversalResolverAndCCIPCallback(t *testing.T) {
 			}
 		})
 	}
+}
+
+func ensContentResponse(t *testing.T, hash []byte) string {
+	t.Helper()
+	inner := contenthashOutput(t, hash)
+	urABI, err := universalresolver.ContractMetaData.GetAbi()
+	if err != nil {
+		t.Fatal(err)
+	}
+	out, err := urABI.Methods["resolve"].Outputs.Pack(inner, common.HexToAddress("0x1234"))
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "0x" + hex.EncodeToString(out)
+}
+
+func contenthashOutput(t *testing.T, hash []byte) []byte {
+	t.Helper()
+	resolverABI, err := resolverContract.ContractMetaData.GetAbi()
+	if err != nil {
+		t.Fatal(err)
+	}
+	inner, err := resolverABI.Methods["contenthash"].Outputs.Pack(hash)
+	if err != nil {
+		t.Fatal(err)
+	}
+	return inner
+}
+
+func offchainLookupRevert(t *testing.T, sender common.Address, url string) string {
+	t.Helper()
+	lookupABI, err := abi.JSON(strings.NewReader(`[{"type":"error","name":"OffchainLookup","inputs":[{"type":"address","name":"sender"},{"type":"string[]","name":"urls"},{"type":"bytes","name":"callData"},{"type":"bytes4","name":"callbackFunction"},{"type":"bytes","name":"extraData"}]}]`))
+	if err != nil {
+		t.Fatal(err)
+	}
+	lookup := lookupABI.Errors["OffchainLookup"]
+	payload, err := lookup.Inputs.Pack(sender, []string{url}, []byte{1}, [4]byte{1, 2, 3, 4}, []byte{})
+	if err != nil {
+		t.Fatal(err)
+	}
+	return "0x" + hex.EncodeToString(append(lookup.ID.Bytes()[:4], payload...))
 }

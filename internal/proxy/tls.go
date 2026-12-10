@@ -6,15 +6,16 @@ import (
 	"fmt"
 	"net"
 	"net/http"
-	"strings"
 	"sync"
 	"time"
+
+	"dwebproxy/internal/netutil"
 )
 
 func (s *connectIngress) serveTLS(conn net.Conn, certificate *tls.Certificate, name string, h http.Handler) {
 	settings := &tls.Config{MinVersion: tls.VersionTLS12, NextProtos: []string{"h2", "http/1.1"}, Certificates: []tls.Certificate{*certificate}}
 	settings.GetConfigForClient = func(hello *tls.ClientHelloInfo) (*tls.Config, error) {
-		if strings.TrimSuffix(strings.ToLower(hello.ServerName), ".") != name {
+		if netutil.CanonicalHost(hello.ServerName) != name {
 			return nil, fmt.Errorf("TLS SNI differs from CONNECT authority")
 		}
 		return nil, nil

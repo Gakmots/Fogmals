@@ -28,7 +28,7 @@ func (swarmResolver) Resolve(context.Context, string) (content.Target, error) {
 
 func swarmHandler(t *testing.T, c config.Config) *Handler {
 	t.Helper()
-	h, err := New(c, swarmResolver{}, slog.New(slog.NewTextHandler(io.Discard, nil)))
+	h, err := New(c, swarmResolver{}, slog.New(slog.NewTextHandler(io.Discard, nil)), configuredDialer(t, c))
 	if err != nil {
 		t.Fatal(err)
 	}

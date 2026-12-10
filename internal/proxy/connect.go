@@ -102,7 +102,7 @@ func authority(raw string, defaultPort int) (string, int, error) {
 	if strings.HasSuffix(raw, ":") {
 		return "", 0, fmt.Errorf("empty port")
 	}
-	return strings.TrimSuffix(strings.ToLower(u.Hostname()), "."), port, nil
+	return netutil.CanonicalHost(u.Hostname()), port, nil
 }
 
 func (h *Handler) serveConnect(w http.ResponseWriter, r *http.Request) {

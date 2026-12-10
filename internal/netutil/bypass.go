@@ -51,10 +51,14 @@ func interfaceIPs() map[netip.Addr]bool {
 }
 
 func localName(host string) bool {
+	host = CanonicalHost(host)
+	if IsLocalhost(host) {
+		return true
+	}
 	if !strings.Contains(host, ".") { // Single-label hosts use local search domains.
 		return true
 	}
-	for _, suffix := range []string{"localhost", "local", "lan", "internal", "home.arpa"} {
+	for _, suffix := range []string{"local", "lan", "internal", "home.arpa"} {
 		if host == suffix || strings.HasSuffix(host, "."+suffix) {
 			return true
 		}
@@ -77,11 +81,10 @@ func bypassLocal(direct, proxy DialContextFunc, lookup lookupIPs, interfaces map
 			}
 			return proxy(ctx, network, target)
 		}
-		name := strings.TrimSuffix(strings.ToLower(host), ".")
 		var addresses []netip.Addr
-		if name == "localhost" || strings.HasSuffix(name, ".localhost") {
+		if IsLocalhost(host) {
 			addresses = []netip.Addr{netip.IPv6Loopback(), netip.MustParseAddr("127.0.0.1")}
-		} else if localName(name) {
+		} else if localName(host) {
 			return direct(ctx, network, target)
 		} else {
 			resolve, cancel := context.WithTimeout(ctx, 5*time.Second)

@@ -154,7 +154,7 @@ func TestProgramProxyIsNeverContactedForLoopback(t *testing.T) {
 				return nil, errors.New("local requests must not reach proxy")
 			})
 			endpoint, _ := url.Parse(p.URL)
-			dial, err := NewDialer(endpoint)
+			dial, err := NewDialer(endpoint, "")
 			if err != nil {
 				t.Fatal(err)
 			}

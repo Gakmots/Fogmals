@@ -4,10 +4,12 @@ import (
 	"bufio"
 	"context"
 	"crypto/tls"
+	"errors"
 	"fmt"
 	"io"
 	"net"
 	"net/http"
+	"net/netip"
 	"net/url"
 	"time"
 )
@@ -29,8 +31,13 @@ func directDialer() DialContextFunc {
 
 // NewDialer bypasses the program proxy for local/private upstreams. A nil
 // endpoint uses direct TCP throughout. Proxy failures never trigger direct TCP.
-func NewDialer(endpoint *url.URL) (DialContextFunc, error) {
-	direct := directDialer()
+// A nonempty listen address protects the actual listener from self connections;
+// callers without a listener (for example standalone client tests) pass "".
+func NewDialer(endpoint *url.URL, listen string) (DialContextFunc, error) {
+	direct, err := avoidListener(directDialer(), listen)
+	if err != nil {
+		return nil, err
+	}
 	if endpoint == nil {
 		return direct, nil
 	}
@@ -104,8 +111,15 @@ func HTTPConnect(ctx context.Context, endpoint *url.URL, target string, dial Dia
 	if err = r.Write(conn); err != nil {
 		return nil, err
 	}
-	reader := bufio.NewReader(conn)
+	// Limit the handshake only. ReadResponse may read ahead into the tunnel;
+	// the buffered bytes and the remaining socket must both stay readable.
+	limited := &io.LimitedReader{R: conn, N: maxResponseHeaderBytes + 1}
+	reader := bufio.NewReader(limited)
 	resp, err := http.ReadResponse(reader, r)
+	headerBytes := maxResponseHeaderBytes + 1 - limited.N - int64(reader.Buffered())
+	if (err != nil && limited.N == 0) || headerBytes > maxResponseHeaderBytes {
+		return nil, fmt.Errorf("upstream CONNECT response header exceeds %d bytes", maxResponseHeaderBytes)
+	}
 	if err != nil {
 		return nil, err
 	}
@@ -118,7 +132,35 @@ func HTTPConnect(ctx context.Context, endpoint *url.URL, target string, dial Dia
 	}
 	conn.SetDeadline(time.Time{})
 	ok = true
-	return &BufferedConn{Conn: conn, Reader: reader}, nil
+	return &BufferedConn{Conn: conn, Reader: io.MultiReader(reader, conn)}, nil
+}
+
+var ErrSelfProxy = errors.New("upstream points back to the proxy listener")
+
+// avoidListener checks the actual TCP peer before any proxy/RPC/HTTP bytes are
+// sent. This catches DNS aliases without a second lookup or a rebinding race,
+// and also protects connections to the outer program proxy itself.
+func avoidListener(dial DialContextFunc, listen string) (DialContextFunc, error) {
+	if listen == "" {
+		return dial, nil
+	}
+	listener, err := netip.ParseAddrPort(listen)
+	if err != nil {
+		return nil, fmt.Errorf("invalid listener address: %w", err)
+	}
+	return func(ctx context.Context, network, target string) (net.Conn, error) {
+		conn, err := dial(ctx, network, target)
+		if err != nil {
+			return nil, err
+		}
+		if peer, ok := conn.RemoteAddr().(*net.TCPAddr); ok &&
+			peer.AddrPort().Addr().Unmap() == listener.Addr().Unmap() &&
+			peer.AddrPort().Port() == listener.Port() {
+			conn.Close()
+			return nil, ErrSelfProxy
+		}
+		return conn, nil
+	}, nil
 }
 
 // BufferedConn preserves read-ahead bytes across protocol handoffs and forwards

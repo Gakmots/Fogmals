@@ -1,0 +1,30 @@
+{
+  "source": "Space-ID/web3-name-sdk packages/core/src/utils/namehash.ts at 45172ee9d24a618e2533c50bb0d02061556f7c64; generated independently with its normalize/namehash functions",
+  "viem": "2.57.13",
+  "ens_normalize": "1.11.1",
+  "registry_source": "@siddomains/sidjs@0.1.29 getSidAddress(56)",
+  "registry": "0x08CEd32a7f3eeC915Ba84415e9C07a7286977956",
+  "root": "0xdba5666821b22671387fe7ea11d7cc41ede85a5aa67c3e7b3d68ce6a661f389c",
+  "rows": [
+    {
+      "input": "spaceid.bnb",
+      "normalized": "spaceid.bnb",
+      "node": "0xb79823769e3cb2b91391009234a048603f0fe259882303d115d10603fbcbf28e"
+    },
+    {
+      "input": "SUB.SpaceID.BNB",
+      "normalized": "sub.spaceid.bnb",
+      "node": "0xa1d636a6dff41f4b96a254921a53981775dcb2a545cb02344c85e65310aa5350"
+    },
+    {
+      "input": "é.bnb",
+      "normalized": "é.bnb",
+      "node": "0x2bfca30bc3473d707375d70f8502c080c31a36f4a3ca1c92ba04bc79e8333249"
+    },
+    {
+      "input": "ẞ.bnb",
+      "normalized": "ß.bnb",
+      "node": "0x9204ab3e1f056f6223729ca9ffc066b835974df2dfd9d8a92443fea11faf49af"
+    }
+  ]
+}

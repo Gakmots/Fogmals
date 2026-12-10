@@ -7,13 +7,29 @@
   },
   "ethereum_rpc": "https://ethereum-rpc.publicnode.com",
   "solana_rpc": "https://api.mainnet.solana.com",
+  "bnb_rpc": "https://bsc-dataseed.bnbchain.org",
   "record_priority": {
-    "ens": ["ContentHash"],
-    "sns": ["IPFS", "IPNS", "Arweave"]
+    "ens": [
+      "ContentHash"
+    ],
+    "sns": [
+      "IPFS",
+      "IPNS",
+      "Arweave"
+    ],
+    "bnb": [
+      "ContentHash"
+    ]
   },
-  "ipfs_gateways": ["http://localhost:8080"],
-  "arweave_gateways": ["http://localhost:1984"],
-  "swarm_gateways": ["http://localhost:1633"],
+  "ipfs_gateways": [
+    "http://localhost:8080"
+  ],
+  "arweave_gateways": [
+    "http://localhost:1984"
+  ],
+  "swarm_gateways": [
+    "http://localhost:1633"
+  ],
   "ton_proxy": "",
   "fallback_proxy": "",
   "ccip_read": true,
@@ -28,7 +44,9 @@
     "enabled": true,
     "ca_cert": "certs/ca.pem",
     "ca_key": "certs/ca-key.pem",
-    "connect_ports": [443],
+    "connect_ports": [
+      443
+    ],
     "handshake_timeout": "10s",
     "tunnel_idle_timeout": "5m",
     "max_tunnels": 64

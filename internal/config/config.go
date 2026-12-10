@@ -39,6 +39,7 @@ type Config struct {
 	ProgramProxy          ProgramProxy     `json:"program_proxy"`
 	EthereumRPC           string           `json:"ethereum_rpc"`
 	SolanaRPC             string           `json:"solana_rpc"`
+	BNBRPC                string           `json:"bnb_rpc"`
 	IPFSGateways          []string         `json:"ipfs_gateways"`
 	ArweaveGateways       []string         `json:"arweave_gateways"`
 	SwarmGateways         []string         `json:"swarm_gateways"`
@@ -60,6 +61,7 @@ func Default() Config {
 	return Config{
 		ListenProtocol: "http",
 		Listen:         "127.0.0.1:18080", EthereumRPC: "https://ethereum-rpc.publicnode.com", SolanaRPC: "https://api.mainnet.solana.com",
+		BNBRPC:       "https://bsc-dataseed.bnbchain.org",
 		IPFSGateways: []string{"http://localhost:8080"}, ArweaveGateways: []string{"http://localhost:1984"},
 		SwarmGateways: []string{"http://localhost:1633"},
 		CCIPRead:      true, ResolveTimeout: Duration(15 * time.Second), ResponseHeaderTimeout: Duration(120 * time.Second),
@@ -176,7 +178,7 @@ func (c Config) Validate() error {
 	if err := c.RecordPriority.Validate(); err != nil {
 		return err
 	}
-	for key, raw := range map[string]string{"ethereum_rpc": c.EthereumRPC, "solana_rpc": c.SolanaRPC, "ton_proxy": c.TONProxy, "fallback_proxy": c.FallbackProxy} {
+	for key, raw := range map[string]string{"ethereum_rpc": c.EthereumRPC, "solana_rpc": c.SolanaRPC, "bnb_rpc": c.BNBRPC, "ton_proxy": c.TONProxy, "fallback_proxy": c.FallbackProxy} {
 		if raw == "" {
 			continue
 		}
@@ -223,6 +225,5 @@ func isSelf(u *url.URL, host string, port int) bool {
 	if err != nil || up != port {
 		return false
 	}
-	h := strings.TrimSuffix(strings.ToLower(u.Hostname()), ".")
-	return h == host || h == "localhost" || (net.ParseIP(h) != nil && net.ParseIP(h).IsLoopback())
+	return netutil.CanonicalHost(u.Hostname()) == host || netutil.IsLoopbackHost(u.Hostname())
 }

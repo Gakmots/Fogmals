@@ -10,6 +10,7 @@ import (
 	"strconv"
 	"time"
 
+	"dwebproxy/internal/certstore"
 	"dwebproxy/internal/netutil"
 )
 
@@ -50,6 +51,9 @@ func (h *Handler) openConnection(destination route, port int) (*tls.Certificate,
 	if destination.kind != routeFallback {
 		certificate, err := h.connect.ca.Certificate(destination.name)
 		if err != nil {
+			if errors.Is(err, certstore.ErrCAUnsupported) {
+				return nil, nil, &connectionRejection{503, certstore.ErrCAUnsupported.Error()}
+			}
 			return nil, nil, &connectionRejection{400, "cannot issue domain certificate"}
 		}
 		return certificate, nil, nil
